@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://mindquest-api.onrender.com/api/:path*"
+  "framework": "vite",
+  "functions": {
+    "api/**/*.ts": {
+      "includeFiles": "backend/schema.sql"
     }
-  ]
+  }
 }

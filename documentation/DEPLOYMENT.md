@@ -1,4 +1,4 @@
-# Setup & Production Deployment
+# Setup & Vercel Deployment
 
 ## Local Development
 
@@ -7,45 +7,55 @@ npm ci
 npm run dev
 ```
 
-Without `DATABASE_URL`, the server uses SQLite at `./data/mindquest.db` (or `DATABASE_PATH`).
+Without `DATABASE_URL`, the local server uses SQLite at `./data/mindquest.db` (or `DATABASE_PATH`).
 
-## Deploy the API on Render
+## Deploy the Frontend and API on Vercel
 
-Create a Render **Web Service** from this repository with:
+The Vercel project serves the Vite production build from `dist/` and routes `/api/*` to the
+single catch-all Node.js function in `api/[...path].ts`. That function creates the existing
+Express API app from `server/app.ts` and mounts the existing routes from `server/routes.ts`.
+`server.ts` remains the standalone local server entry point; Vercel does not start a listening
+server or use `express.static()`.
 
-- Runtime: Node.js `>=22.18`
-- Build command: `npm ci && npm run build`
-- Start command: `npm start`
-- Health check path: `/api/health`
+The root `vercel.json` pins the Vite framework and includes `backend/schema.sql` in the API
+function bundle. No API rewrite or CORS configuration is needed: the browser continues to call
+same-origin `/api/...` URLs, and Vercel matches those requests to the catch-all function.
 
-The build produces `dist/`; the production server runs `server.ts`, serves that build, and mounts the API under `/api`. Render supplies `PORT`; the server binds to `0.0.0.0`.
+Configure these environment variables in the Vercel project settings for Production and any
+Preview environments that should use the API:
 
-Configure these values in the Render dashboard, not in source control:
+- `DATABASE_URL`: the Neon PostgreSQL connection string. Use Neon’s pooled connection string
+  for serverless deployments. The function initializes tables from `backend/schema.sql` and
+  seeds achievements on startup; the database role must be allowed to create/update this schema.
+- `SESSION_SECRET`: a randomly generated, stable secret of at least 32 characters. Keep the
+  same value across deployments so existing signed session cookies remain valid.
+- `NODE_ENV=production` is set by Vercel for production deployments. Do not set it to `development`
+  in the Vercel project.
 
-- `NODE_ENV=production`
-- `SESSION_SECRET`: a randomly generated value of at least 32 characters. Production startup fails if it is missing or too short.
-- `DATABASE_URL`: a managed PostgreSQL connection string with TLS enabled. The service initializes tables from `backend/schema.sql` and seeds achievements at startup.
+Production startup requires `DATABASE_URL` and a valid `SESSION_SECRET`; it will not fall back
+to SQLite. PostgreSQL stores player accounts, session records, game state, statistics, and
+preferences durably. The local SQLite database is not automatically migrated to Neon.
 
-The application uses SQLite locally and PostgreSQL when `DATABASE_URL` is set. SQLite files on a free Render web service are not durable: the free service filesystem is ephemeral and is cleared on restart, redeploy, and spin-down. Render's free web services also spin down after 15 minutes without traffic and can take about a minute to wake. Render's free Postgres currently expires 30 days after creation. For free compute with durable data, use a separate managed PostgreSQL provider whose plan meets the project's needs; do not use the free Render Postgres database for long-term player data.
+After connecting the Git repository and setting the variables, Vercel can use the existing
+`npm run build` Vite build (output directory `dist`) and deploy the API function from the same
+project. Verify the preview or deployment with:
 
-The existing local SQLite database is not automatically copied to PostgreSQL. If it contains data that must be kept, arrange and verify a deliberate migration before switching production traffic.
+1. `https://<vercel-domain>/api/health` returns
+   `{"status":"ok","service":"mindquest-api"}`.
+2. The app creates or resumes a guest session and starts a server-verified game.
+3. Login, settings, game history, and statistics persist after a page reload.
 
-See [Render free services](https://render.com/docs/free) and [Render persistent disks](https://render.com/docs/disks).
+## Serverless Runtime Notes
 
-## Connect the Vercel Frontend
+Authentication tokens and game state are stored in PostgreSQL, not process memory. The Express
+app and its PostgreSQL pool are initialized once per warm function instance and reused when
+possible. Vercel may create multiple instances, and instances can be restarted at any time.
 
-The root `vercel.json` forwards `/api/*` to the Render service. Its destination is currently set to `https://mindquest-api.onrender.com`; use that as the Render service name if available, or update the destination to the actual service URL before deploying the Vercel change.
+The existing per-process request queue and rate limiter are instance-local; they do not provide
+global serialization or a global rate limit across simultaneously scaled instances. If those
+guarantees are required at higher traffic, use a shared database-backed lock and rate-limit
+store. This does not affect persistence of session cookies or game data in PostgreSQL.
 
-Because the browser continues calling the Vercel origin and Vercel proxies the API requests, no frontend API URL change or cross-origin CORS configuration is needed.
-
-After both services are configured, verify:
-
-1. `https://<render-service>.onrender.com/api/health` returns `{"status":"ok","service":"mindquest-api"}`.
-2. `https://<vercel-domain>/api/health` returns the same JSON through the rewrite.
-3. The Vercel app can create a guest session and start a server-verified game.
-
-## Database Notes
-
-`DATABASE_URL` selects PostgreSQL. Without it, non-production runs use SQLite at `DATABASE_PATH` (default `./data/mindquest.db`). PostgreSQL tables are created idempotently from `backend/schema.sql`; the schema is not a data migration from SQLite.
-
-For production, keep `SESSION_SECRET` stable across restarts so existing session tokens remain valid. Never commit production secrets or connection strings.
+The service worker continues to use `NetworkOnly` for `/api/` requests and excludes those paths
+from the SPA navigation fallback. API responses are therefore not replaced by cached pages or
+offline data.
