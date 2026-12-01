@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#1A1508"/>
+      <stop offset="55%" stop-color="#0A0A0A"/>
+      <stop offset="100%" stop-color="#050505"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFB347"/>
+      <stop offset="50%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#C65D00"/>
+    </linearGradient>
+    <radialGradient id="amberGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFB347" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FF8C00" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="196" stroke="url(#gold)" stroke-width="6" stroke-opacity="0.45"/>
+  <circle cx="256" cy="256" r="152" stroke="#D4AF37" stroke-width="2" stroke-dasharray="10 10" stroke-opacity="0.35"/>
+  <circle cx="256" cy="248" r="130" fill="url(#amberGlow)"/>
+  <!-- Antenna -->
+  <line x1="256" y1="112" x2="256" y2="152" stroke="url(#gold)" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="256" cy="98" r="16" fill="#FF8C00" stroke="#FFB347" stroke-width="4"/>
+  <!-- Head Shell -->
+  <rect x="148" y="152" width="216" height="168" rx="44" fill="#171717" stroke="url(#gold)" stroke-width="10"/>
+  <!-- Visor -->
+  <rect x="174" y="186" width="164" height="84" rx="26" fill="#050505" stroke="#D4AF37" stroke-width="3" stroke-opacity="0.6"/>
+  <!-- Glowing Eyes -->
+  <circle cx="218" cy="228" r="20" fill="#FF8C00"/>
+  <circle cx="218" cy="228" r="10" fill="#FFB347"/>
+  <circle cx="294" cy="228" r="20" fill="#FF8C00"/>
+  <circle cx="294" cy="228" r="10" fill="#FFB347"/>
+  <!-- Chest Emblem -->
+  <rect x="186" y="336" width="140" height="62" rx="22" fill="#171717" stroke="url(#gold)" stroke-width="6"/>
+  <path d="M256 351L270 367L256 383L242 367Z" fill="#FFB347"/>
+</svg>

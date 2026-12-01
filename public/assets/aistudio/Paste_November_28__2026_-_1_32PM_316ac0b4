@@ -1,0 +1,1237 @@
+# BUILD A COMPLETE FULL-STACK GAME APP: MINDQUEST — THE SECRET HUNT
+
+Act as a senior full-stack developer, mobile application engineer, game designer, UI/UX designer and software architect. Build a complete, production-quality, fully functional and responsive game application called **MindQuest — The Secret Hunt**.
+
+Do not create a basic prototype, static mockup, incomplete demo, frontend-only application or UI with fake buttons. Build the complete working application, including the frontend, backend, database, APIs, game logic, persistent data, mobile compatibility and deployment-ready configuration.
+
+The app should feel like a polished, premium mini arcade game.
+
+# 1. APP IDENTITY
+
+App Name: MindQuest
+
+Game Title: The Secret Hunt
+
+Tagline: Think. Guess. Discover.
+
+Game Type: Number Guessing Game
+
+Core Concept:
+The computer secretly selects a random number. The player must guess the secret number. After each guess, the game provides clues such as Too Low, Too High, Getting Warmer, Very Close or Correct.
+
+The game must be fun, visually rich, interactive, responsive, smooth and playable on mobile phones, tablets, desktops and laptops.
+
+# 2. DESIGN DIRECTION
+
+Create a visually distinctive premium arcade experience.
+
+Avoid generic dashboard templates, plain white layouts, basic Bootstrap-like interfaces, boring cards, repetitive grids and standard forms.
+
+Design the game around a mysterious treasure-hunt atmosphere.
+
+COLOR PALETTE:
+
+- Jet Black: #0A0A0A
+- Deep Black: #050505
+- Charcoal: #171717
+- Metallic Gold: #D4AF37
+- Warm Gold: #FFB347
+- Amber Orange: #FF8C00
+- Deep Orange: #C65D00
+- Soft White: #F5F5F5
+- Muted Gray: #9CA3AF
+
+Use black as the dominant background. Use metallic gold for premium highlights, orange for important actions and feedback, and white for readable text.
+
+DESIGN DETAILS:
+
+- Deep black backgrounds.
+- Subtle golden gradients.
+- Animated gold particles.
+- Floating glowing particles and small light effects.
+- Gold and amber ambient lighting.
+- Smooth transitions between screens.
+- Glowing borders used selectively.
+- Premium rounded corners.
+- Modern typography.
+- Responsive layouts.
+- Subtle 3D effects.
+- Animated buttons and hover effects.
+- Smooth number transitions.
+- Motion effects that do not affect usability.
+- Elegant and premium visual hierarchy.
+- No excessive glow or clutter.
+- Avoid unnecessarily large empty spaces.
+- No broken images, placeholder content or unfinished components.
+
+The application should look like a professionally designed indie arcade game.
+
+# 3. GAME MASCOT — NOX
+
+Create an original animated robot mascot named Nox.
+
+Nox is a small, friendly, mysterious treasure-hunter robot with:
+
+- Black body.
+- Golden armor accents.
+- Amber/orange glowing eyes.
+- Friendly but slightly mysterious appearance.
+- Smooth animation.
+- Small floating movement.
+- Animated eyes.
+- Expressive facial reactions.
+- A distinctive personality.
+
+Nox must be integrated into the gameplay, not simply displayed as a static decorative image.
+
+MASCOT BEHAVIOR:
+
+Idle:
+- Gently floats.
+- Blinks naturally.
+- Occasionally looks around.
+- Subtle idle animations.
+
+Game Start:
+- Welcomes the player.
+- Introduces the mission.
+- Encourages the player to find the secret number.
+
+Too Low:
+- Nox reacts with a playful expression.
+- Displays an upward arrow.
+- Encourages the player to try a higher number.
+
+Too High:
+- Nox reacts.
+- Displays a downward arrow.
+- Encourages a lower number.
+
+Getting Closer:
+- Nox becomes excited.
+- Eyes glow more intensely.
+- Shows a special reaction animation.
+
+Very Close:
+- Nox reacts enthusiastically.
+- Golden light effects appear.
+- Displays an exciting message.
+
+Correct Guess:
+- Nox celebrates.
+- Performs a victory animation or dance.
+- Confetti and golden particles appear.
+- The victory screen is revealed.
+
+Incorrect Guess:
+- Nox remains encouraging.
+- Never makes the experience frustrating.
+
+Create the mascot using a suitable original SVG illustration, CSS illustration, locally generated assets or an original animation that can be integrated into the application.
+
+Do not depend on unavailable external image URLs for the mascot.
+
+# 4. HOME SCREEN
+
+Create a visually impressive landing/home screen.
+
+Include:
+
+- MindQuest branding.
+- Game title: The Secret Hunt.
+- Tagline: Think. Guess. Discover.
+- Animated Nox mascot.
+- Animated dark background.
+- Golden ambient effects.
+- Play Game button.
+- Difficulty selector.
+- How to Play button.
+- Statistics button.
+- Achievements button.
+- Settings button.
+- Sound toggle.
+- Optional player profile or player nickname.
+
+The home screen should immediately feel like a game, not a website dashboard.
+
+# 5. COMPLETE GAMEPLAY
+
+The game must be completely functional.
+
+GAME FLOW:
+
+1. Player opens the application.
+2. Player selects difficulty.
+3. The game randomly generates a secret number.
+4. The player enters a guess.
+5. The game validates the input.
+6. The guess is evaluated against the secret number.
+7. Feedback is displayed.
+8. Nox reacts.
+9. Radar and number-range visualization update.
+10. Guess history updates.
+11. Attempts and timer update.
+12. The game continues until the player wins or runs out of attempts.
+13. A complete result screen appears.
+14. The player can play again, return home or view statistics.
+
+The secret number must be generated randomly and must never be exposed through frontend code, API responses, database queries accessible to the player or any other client-accessible mechanism before the game is won or ended.
+
+The secret number should be generated and validated securely on the backend.
+
+# 6. DIFFICULTY LEVELS
+
+Create four fully functional difficulty levels.
+
+EASY:
+- Range: 1–20.
+- Unlimited attempts.
+- No strict time limit.
+- Beginner-friendly experience.
+
+MEDIUM:
+- Range: 1–100.
+- Unlimited attempts.
+- Timer enabled.
+
+HARD:
+- Range: 1–500.
+- Limited attempts.
+- Timer enabled.
+
+EXTREME:
+- Range: 1–1000.
+- Limited attempts.
+- Timer enabled.
+- More challenging hints.
+
+Display each level with:
+
+- Name.
+- Number range.
+- Attempt limit.
+- Timer information.
+- Difficulty indicator.
+- Unique visual treatment.
+
+Clearly display the selected difficulty before starting the game.
+
+Allow the player to change difficulty before starting a new game.
+
+Do not change difficulty in the middle of an active game.
+
+# 7. GUESSING INTERFACE
+
+Build a premium, animated guessing interface.
+
+Include:
+
+- Large, clearly visible number input.
+- Custom numeric keypad on mobile where appropriate.
+- Keyboard input support on desktop.
+- Enter key to submit.
+- Input validation.
+- Guess button.
+- Animated number display.
+- Clear button.
+- Undo input if needed.
+- Input error messages.
+- Attempt counter.
+- Timer.
+- Selected difficulty.
+- Secret number range.
+- Previous guesses.
+- Feedback messages.
+- Hint button.
+- Radar.
+- Mascot reactions.
+- Game progress.
+
+Input requirements:
+
+- Accept only valid integers.
+- Reject empty values.
+- Reject invalid characters.
+- Prevent numbers outside the selected range.
+- Prevent duplicate guesses where appropriate.
+- Provide understandable validation feedback.
+- Avoid accidentally submitting a guess multiple times.
+- Handle rapid button clicks safely.
+
+The game must work with physical keyboards and touchscreens.
+
+# 8. THE HUNT RADAR
+
+Create an animated radar visualization.
+
+The radar should visually communicate how close the player's guess is to the secret number.
+
+Use a circular radar or another attractive holographic visualization.
+
+Visual elements:
+
+- Circular rings.
+- Radar sweep animation.
+- Glowing markers.
+- Animated pulses.
+- Gold and orange colors.
+- Distance-based visual feedback.
+
+Feedback categories:
+
+COLD:
+The guess is far from the secret number.
+
+WARM:
+The guess is getting closer.
+
+HOT:
+The guess is very close.
+
+JACKPOT:
+The guess is correct.
+
+The radar must update dynamically after each valid guess.
+
+The proximity calculation must be based on actual distance between the guess and the secret number, and must not reveal the secret number itself.
+
+Use a reasonable distance-based algorithm that adapts to the selected range and difficulty.
+
+Do not allow the radar to reveal exact distances or exact secret number information.
+
+# 9. SMART HINT SYSTEM
+
+Create a functional hint system.
+
+The player can request hints, but hints must not reveal the secret number directly.
+
+Possible hints:
+
+- The secret number is higher or lower than a particular threshold.
+- The number is even or odd.
+- A general range narrowing clue.
+- A proximity-related clue.
+- A mathematical clue appropriate to the difficulty.
+
+Hints should be limited or priced in a gameplay manner according to difficulty, but no real-money purchases should be involved.
+
+Make hints optional.
+
+Display hint usage and remaining hints where applicable.
+
+Hints must be generated from actual backend game state and must never be fake or contradictory.
+
+Prevent repeated hint requests from revealing the secret number through excessive hint usage.
+
+# 10. GUESS HISTORY
+
+Create a visually attractive guess history section.
+
+Show:
+
+- Guess number.
+- Guess result.
+- High/low indicator.
+- Proximity category.
+- Guess sequence number.
+- Visual color indicator.
+- Appropriate animation when a new guess appears.
+
+Use a compact and readable design.
+
+On mobile, make history collapsible or accessible through a dedicated section without obstructing gameplay.
+
+Do not reveal the secret number in the guess history until the game is finished.
+
+# 11. GAME TIMER
+
+Create a functional timer.
+
+- Start the timer when the game starts.
+- Stop it when the game ends.
+- Show elapsed time in a readable format.
+- Display time in minutes and seconds.
+- Handle application visibility changes reasonably.
+- Prevent timer duplication.
+- Prevent timer continuing after game completion.
+- Handle backend synchronization appropriately.
+- Timer must not reset unexpectedly when the user refreshes or reopens the game.
+
+For timed modes, ensure the timer cannot be manipulated easily through frontend-only changes.
+
+# 12. ATTEMPTS SYSTEM
+
+Implement a functional attempts system.
+
+- Easy: Unlimited.
+- Medium: Unlimited.
+- Hard: Limited attempts.
+- Extreme: Limited attempts.
+
+Display:
+
+- Attempts used.
+- Attempts remaining where applicable.
+- Visual attempt progress.
+- Appropriate feedback when attempts are exhausted.
+
+When attempts are exhausted, end the game correctly.
+
+Never allow attempts to be bypassed by refreshing the browser or restarting the frontend while the same active session is being restored.
+
+# 13. WINNING EXPERIENCE
+
+Create a spectacular victory screen.
+
+When the player guesses correctly:
+
+- Stop the timer.
+- Stop gameplay.
+- Display the secret number.
+- Show attempts used.
+- Show completion time.
+- Show selected difficulty.
+- Display score.
+- Display a performance rating.
+- Animate Nox celebrating.
+- Trigger confetti.
+- Trigger golden particle effects.
+- Display a winning message.
+- Award an achievement if applicable.
+- Update player statistics.
+- Save the result.
+- Display Play Again.
+- Display Home.
+- Display Statistics.
+
+Create different celebration levels based on player performance.
+
+Example:
+
+- Lucky Explorer.
+- Clever Hunter.
+- Gold Master.
+- Perfect Guess.
+
+These should be based on real gameplay conditions.
+
+# 14. GAME OVER EXPERIENCE
+
+If the player loses due to attempt limits or applicable time limits:
+
+- Display a game-over screen.
+- Show Nox's encouraging reaction.
+- Reveal the secret number after the game has ended.
+- Display the player's guesses.
+- Display the result.
+- Display Play Again.
+- Display Home.
+- Display a helpful motivational message.
+
+Do not make the game-over screen visually boring or frustrating.
+
+# 15. SCORING SYSTEM
+
+Create a real scoring algorithm.
+
+Score should be based on:
+
+- Difficulty.
+- Attempts used.
+- Completion time.
+- Hints used.
+- Game performance.
+
+Higher difficulty should reward more points.
+
+Fewer guesses should reward more points.
+
+Faster completion should reward more points in timed modes.
+
+Hint usage may reduce the score.
+
+Unlimited-attempt modes should still have meaningful scoring based on performance.
+
+Scores must be calculated consistently and validated by the backend.
+
+Do not fabricate scores.
+
+Display the scoring formula or a clear scoring explanation in the How to Play section.
+
+# 16. ACHIEVEMENTS
+
+Create an achievements system.
+
+Include achievements such as:
+
+- First Victory.
+- Lucky Explorer.
+- Sharp Mind.
+- Gold Master.
+- Speed Hunter.
+- Perfect Guess.
+- Hard Mode Winner.
+- Extreme Challenger.
+- Hintless Victory.
+
+Each achievement must have:
+
+- Title.
+- Description.
+- Icon.
+- Unlock condition.
+- Locked state.
+- Unlocked state.
+- Unlock animation.
+- Persistent storage.
+
+Achievements must be earned based on actual gameplay conditions.
+
+Do not include streak achievements or streak features.
+
+# 17. STATISTICS SCREEN
+
+Create a complete statistics screen.
+
+Display:
+
+- Total games played.
+- Total games won.
+- Win rate.
+- Total guesses.
+- Average guesses per win.
+- Best completion time.
+- Best score.
+- Highest difficulty won.
+- Games won by difficulty.
+- Recent game history.
+- Achievement progress.
+
+Include attractive charts or visual statistics where appropriate.
+
+Statistics must be based on real persisted data.
+
+Do not display fake or hardcoded statistics.
+
+When no games have been played, display a beautiful empty state.
+
+# 18. NO STREAK FEATURES
+
+Do not implement:
+
+- Daily streaks.
+- Consecutive win streaks.
+- Streak counters.
+- Streak badges.
+- Streak-related notifications.
+
+Focus on individual game performance, achievements, statistics, score and personal bests.
+
+# 19. THEME SELECTOR
+
+Create a functional theme selector.
+
+The primary theme must be Black, Gold and Orange.
+
+Add optional themes that preserve the game's premium identity:
+
+- Golden Night.
+- Ember.
+- Midnight Gold.
+
+Themes should change the visual appearance without breaking gameplay.
+
+Persist the selected theme.
+
+Do not make the primary design dependent on theme selection.
+
+# 20. SOUND SYSTEM
+
+Implement sound effects.
+
+Sounds may include:
+
+- Button click.
+- Guess submission.
+- Too high.
+- Too low.
+- Getting closer.
+- Hint.
+- Achievement unlock.
+- Victory.
+- Game over.
+
+Requirements:
+
+- Sound toggle.
+- Sound settings persistence.
+- Sound should not autoplay before user interaction.
+- Sound should work on mobile and desktop browsers.
+- Provide graceful fallback if sound cannot be played.
+- Use original, licensed or programmatically generated sound assets.
+- Do not depend on broken external audio URLs.
+
+The application must remain enjoyable with sound disabled.
+
+# 21. SETTINGS
+
+Create a fully functional settings screen.
+
+Include:
+
+- Sound on/off.
+- Theme selection.
+- Animation preferences.
+- Reduced motion option.
+- Game instructions.
+- Reset local preferences.
+- Reset personal statistics, with confirmation.
+- Clear game history, with confirmation.
+- App information.
+- Privacy information.
+
+Do not accidentally erase data without confirmation.
+
+# 22. HOW TO PLAY
+
+Create a polished interactive How to Play screen.
+
+Explain:
+
+- The secret number concept.
+- How to submit guesses.
+- Too high and too low.
+- Radar.
+- Hints.
+- Difficulty.
+- Timer.
+- Attempts.
+- Scoring.
+- Achievements.
+
+Include an illustrated tutorial.
+
+Keep instructions simple and beginner-friendly.
+
+# 23. FULL-STACK ARCHITECTURE
+
+Build the application using a modern, maintainable full-stack architecture.
+
+Use the following stack unless Google AI Studio's supported environment requires a compatible alternative:
+
+FRONTEND:
+- React.
+- TypeScript.
+- Modern CSS.
+- Responsive UI.
+- PWA support.
+- SVG graphics.
+- Animation library where appropriate.
+
+BACKEND:
+- Python.
+- FastAPI.
+- REST APIs.
+- Proper validation.
+- Backend game session management.
+- Secure game logic.
+
+DATABASE:
+- PostgreSQL.
+- Persistent player profiles.
+- Game sessions.
+- Game history.
+- Statistics.
+- Scores.
+- Achievements.
+- Settings where appropriate.
+
+If a managed database is available through the environment, use a properly configured database integration.
+
+Do not replace the backend with localStorage.
+
+LocalStorage may be used for limited client-side preferences or offline experience, but it must not be the primary database for game records or backend-controlled gameplay.
+
+# 24. BACKEND GAME LOGIC
+
+The backend must be responsible for:
+
+- Creating game sessions.
+- Generating secret numbers.
+- Validating guesses.
+- Evaluating guesses.
+- Managing attempts.
+- Managing difficulty.
+- Managing hints.
+- Managing game completion.
+- Managing scoring.
+- Managing game timers where applicable.
+- Preventing invalid submissions.
+- Preventing session manipulation.
+- Managing game history.
+- Managing statistics.
+- Managing achievements.
+- Managing session restoration.
+
+Do not expose the secret number during an active game.
+
+The frontend must receive only the information required for the current gameplay response.
+
+Create a secure and logical session management system.
+
+Handle API errors properly.
+
+# 25. DATABASE DESIGN
+
+Create a properly structured database.
+
+Suggested entities:
+
+PLAYER:
+- id.
+- display_name.
+- created_at.
+- updated_at.
+
+GAME_SESSION:
+- id.
+- player_id.
+- difficulty.
+- number_range_min.
+- number_range_max.
+- status.
+- attempts_used.
+- attempts_limit.
+- started_at.
+- completed_at.
+- elapsed_time.
+- score.
+- hints_used.
+- session metadata as appropriate.
+
+GUESS:
+- id.
+- game_session_id.
+- guess_value.
+- result.
+- proximity.
+- sequence_number.
+- created_at.
+
+ACHIEVEMENT:
+- id.
+- title.
+- description.
+- achievement_key.
+- unlock_condition metadata as appropriate.
+
+PLAYER_ACHIEVEMENT:
+- player_id.
+- achievement_id.
+- unlocked_at.
+
+PLAYER_STATISTICS:
+- player_id.
+- games_played.
+- games_won.
+- win_rate.
+- total_guesses.
+- best_score.
+- best_time.
+- additional computed or persisted statistics as appropriate.
+
+THEME/PREFERENCES:
+- Player settings.
+- Selected theme.
+- Sound preference.
+- Reduced motion preference.
+
+Use appropriate primary keys, foreign keys, constraints and indexes.
+
+Do not store unnecessary data.
+
+# 26. API ENDPOINTS
+
+Create properly implemented REST API endpoints.
+
+Suggested endpoints:
+
+POST /api/game/start
+Create a new game session.
+
+POST /api/game/guess
+Submit a guess and receive feedback.
+
+POST /api/game/hint
+Request a hint.
+
+GET /api/game/session/{session_id}
+Retrieve the current game state without revealing the secret number.
+
+POST /api/game/session/{session_id}/resume
+Resume a valid active session where supported.
+
+POST /api/game/session/{session_id}/abandon
+Abandon a game session.
+
+GET /api/game/history
+Retrieve game history.
+
+GET /api/statistics
+Retrieve player statistics.
+
+GET /api/achievements
+Retrieve achievements and unlock progress.
+
+GET /api/settings
+Retrieve player settings.
+
+PUT /api/settings
+Update player settings.
+
+POST /api/game/session/{session_id}/finish
+Handle appropriate finalization only where necessary, ensuring that the client cannot falsely claim a victory or manipulate scores.
+
+Implement correct validation, response formats, error handling, security and session authorization for all endpoints.
+
+These endpoints are suggestions; adapt them to your architecture if needed.
+
+# 27. PLAYER EXPERIENCE AND AUTHENTICATION
+
+Make the game accessible without forcing registration.
+
+Implement a guest player system.
+
+Create a persistent guest identity using a secure and suitable method.
+
+If account authentication is supported by the environment, optionally provide:
+
+- Sign up.
+- Login.
+- Logout.
+- Player profile.
+- Secure session handling.
+
+Do not make login mandatory for playing.
+
+Guests should be able to play and retain their statistics on the same installation or supported device.
+
+If optional accounts are implemented, allow data synchronization across devices where properly authenticated.
+
+Do not create fake login systems.
+
+# 28. MOBILE-FIRST AND RESPONSIVE DESIGN
+
+This is a critical requirement.
+
+The app must work properly on:
+
+- Android mobile phones.
+- Android tablets.
+- iPhones.
+- iPads.
+- Windows laptops.
+- Windows desktops.
+- Mac.
+- Different browser sizes.
+- Portrait and landscape orientations.
+
+Design mobile-first.
+
+Requirements:
+
+- Responsive layouts.
+- Touch-friendly buttons.
+- Proper mobile keyboard behavior.
+- Safe area handling.
+- No horizontal overflow.
+- No overlapping elements.
+- No tiny text.
+- Proper spacing.
+- Mobile-friendly input.
+- Mobile-friendly radar.
+- Collapsible guess history.
+- Responsive settings.
+- Responsive statistics.
+- Responsive navigation.
+- Appropriate loading states.
+- Proper error states.
+
+Do not simply scale down a desktop layout.
+
+Create a genuinely mobile-friendly interface.
+
+# 29. INSTALLABLE ANDROID EXPERIENCE
+
+The application must be installable on Android devices.
+
+Implement a proper Progressive Web App (PWA) if supported.
+
+Include:
+
+- Web app manifest.
+- App name.
+- Short name.
+- App icons in appropriate sizes.
+- Theme color.
+- Background color.
+- Display mode.
+- Mobile viewport.
+- Service worker.
+- Installable configuration.
+- Appropriate offline behavior.
+- Application shell caching.
+- Offline fallback.
+- Update handling.
+- Safe caching strategies.
+- Install instructions.
+
+The application should be installable through supported Android browsers using Add to Home Screen or the browser's Install App feature.
+
+When installed, it should open in an app-like experience rather than a browser tab wherever supported.
+
+Do not incorrectly cache backend game requests or sensitive session data.
+
+The application must gracefully handle connectivity interruptions.
+
+# 30. ANDROID APK / NATIVE PACKAGING
+
+Structure the project so that it can be converted into a real Android application if needed.
+
+If the environment supports Capacitor, prepare a compatible Capacitor configuration for Android packaging.
+
+Include:
+
+- Capacitor configuration.
+- Android-ready project setup where supported.
+- Application name.
+- Application package identifier.
+- App icon configuration.
+- Splash screen configuration where supported.
+- Android build instructions.
+- Required permissions only.
+- Mobile testing instructions.
+
+Do not falsely claim that an APK has been generated if the Android build process has not actually been completed.
+
+The primary deliverable should be a working responsive web app with PWA installation, and a compatible Android packaging path.
+
+# 31. OFFLINE BEHAVIOR
+
+Implement reasonable offline behavior.
+
+The player should be able to:
+
+- Open the installed app shell when offline.
+- View the offline screen.
+- Understand the connectivity status.
+- Retry connection.
+
+If the active game depends on the backend, handle disconnection gracefully.
+
+Do not falsely claim that a backend-controlled active game can continue securely without backend connectivity unless a properly implemented offline game mode exists.
+
+If offline gameplay is implemented, clearly separate it from backend-synchronized gameplay and synchronize records safely when connectivity returns.
+
+Do not lose saved data unnecessarily.
+
+# 32. SECURITY AND VALIDATION
+
+Implement:
+
+- Backend input validation.
+- Session authorization.
+- Secure guest identity.
+- Appropriate CORS configuration.
+- Database validation.
+- Rate limiting where appropriate.
+- Protection against repeated guess requests.
+- Protection against session manipulation.
+- Protection against secret-number disclosure.
+- Protection against score manipulation.
+- Secure configuration.
+- Environment variables.
+- No hardcoded credentials.
+- No secret keys in frontend code.
+- Proper error handling.
+- Safe data persistence.
+- Appropriate API response filtering.
+
+Do not expose internal server errors to the player.
+
+Do not log secret numbers unnecessarily.
+
+# 33. UI COMPONENTS
+
+Create a clean and reusable component architecture.
+
+Suggested components:
+
+- AppShell.
+- HomeScreen.
+- GameScreen.
+- DifficultySelector.
+- NoxMascot.
+- NumberInput.
+- GuessButton.
+- FeedbackPanel.
+- Radar.
+- GuessHistory.
+- HintPanel.
+- GameStats.
+- Timer.
+- VictoryScreen.
+- GameOverScreen.
+- AchievementCard.
+- AchievementUnlockModal.
+- StatisticsScreen.
+- SettingsScreen.
+- HowToPlayScreen.
+- ThemeSelector.
+- SoundController.
+- OfflineScreen.
+- LoadingScreen.
+- ErrorBoundary.
+- ConfirmationDialog.
+
+Use reusable components instead of duplicating UI.
+
+# 34. ANIMATIONS
+
+Implement polished animations.
+
+Include:
+
+- Floating mascot.
+- Blinking eyes.
+- Mascot reactions.
+- Radar sweep.
+- Radar pulses.
+- Particle effects.
+- Button interactions.
+- Page transitions.
+- Number transitions.
+- Feedback animations.
+- Victory confetti.
+- Golden particle burst.
+- Achievement unlock animation.
+- Score reveal animation.
+- Modal transitions.
+
+Keep animations performant.
+
+Use GPU-friendly CSS animations where appropriate.
+
+Avoid unnecessary animation loops.
+
+Respect reduced-motion settings.
+
+# 35. ACCESSIBILITY
+
+Implement:
+
+- Keyboard accessibility.
+- Appropriate semantic elements.
+- Accessible labels.
+- Visible focus states.
+- Contrast.
+- Screen-reader friendly messages.
+- Accessible buttons.
+- Proper dialog behavior.
+- Reduced motion.
+- Touch accessibility.
+
+The game should remain usable for players with different accessibility needs.
+
+# 36. TESTING
+
+Test the complete application.
+
+Frontend tests where appropriate.
+
+Backend tests for:
+
+- Game session creation.
+- Random number generation.
+- Guess validation.
+- Too high feedback.
+- Too low feedback.
+- Correct guess.
+- Attempts.
+- Difficulty.
+- Hints.
+- Scoring.
+- Game completion.
+- Game over.
+- Statistics.
+- Achievements.
+- Session security.
+- Secret number protection.
+
+Test:
+
+- Mobile layout.
+- Desktop layout.
+- Keyboard controls.
+- Touch controls.
+- Refresh behavior.
+- Session restoration.
+- API errors.
+- Database persistence.
+- Offline behavior.
+- PWA installation configuration.
+- Repeated submissions.
+- Invalid inputs.
+
+Do not leave critical functionality untested.
+
+# 37. PROJECT STRUCTURE
+
+Organize the project professionally.
+
+Use a clear structure, for example:
+
+mindquest/
+    frontend/
+        src/
+            components/
+            screens/
+            hooks/
+            services/
+            assets/
+            styles/
+            utils/
+        public/
+            icons/
+            manifest.json
+            service-worker files
+        package.json
+
+    backend/
+        app/
+            api/
+            models/
+            schemas/
+            services/
+            game_logic/
+            database/
+            core/
+        tests/
+        requirements.txt
+        main.py
+
+    android/
+        Capacitor or Android configuration where applicable.
+
+    documentation/
+        setup instructions.
+        API documentation.
+        deployment instructions.
+        Android installation instructions.
+
+    README.md
+
+Adapt this structure as needed, but maintain a clean architecture.
+
+# 38. DEVELOPMENT AND DEPLOYMENT
+
+Configure the application for local development and deployment.
+
+Include:
+
+- Frontend development configuration.
+- Backend development configuration.
+- PostgreSQL connection.
+- Database migrations.
+- Environment variables.
+- API connection configuration.
+- Development scripts.
+- Production configuration.
+- Deployment instructions.
+- README.
+- Setup instructions.
+- Database setup instructions.
+- PWA installation instructions.
+- Android packaging instructions.
+
+If database or deployment credentials are unavailable, configure the application appropriately and clearly document what must be supplied.
+
+Do not fabricate credentials, database connections, deployment URLs or successful deployment results.
+
+# 39. FINAL QUALITY REQUIREMENTS
+
+The finished app must:
+
+- Be fully functional.
+- Have an attractive and distinctive UI.
+- Be responsive.
+- Be mobile-first.
+- Be Android-installable through PWA where supported.
+- Have backend game logic.
+- Have database persistence.
+- Have real game statistics.
+- Have a functional achievement system.
+- Have a functional radar.
+- Have hints.
+- Have difficulty levels.
+- Have timer.
+- Have score calculation.
+- Have guess history.
+- Have sound controls.
+- Have themes.
+- Have Nox mascot interactions.
+- Have working buttons.
+- Have proper error handling.
+- Have no unnecessary streak features.
+- Have no fake statistics.
+- Have no incomplete screens.
+- Have no dead buttons.
+- Have no broken API connections.
+- Have no unnecessary placeholder content.
+- Have a proper project structure.
+- Have a deployment-ready configuration.
+- Have a documented Android installation path.
+
+Do not simplify the requested features without a valid technical reason.
+
+Do not stop after creating the frontend.
+
+Do not provide a plan instead of building the application.
+
+Do not create mock APIs or fake database functionality.
+
+Do not mark features as complete unless they actually work.
+
+# 40. EXECUTION INSTRUCTIONS
+
+Start building the complete application now.
+
+First, establish the project architecture and environment.
+
+Then implement the frontend, backend, database, APIs, game engine, mascot, animations, statistics, achievements, PWA configuration and Android compatibility.
+
+Run the application.
+
+Test the complete game flow.
+
+Fix errors that you encounter.
+
+Ensure that the frontend communicates with the actual backend.
+
+Ensure that database persistence works.
+
+Ensure that responsive layouts work correctly.
+
+Ensure that all major buttons and controls are functional.
+
+Ensure that the game can be played from start to finish.
+
+Ensure that the PWA configuration is valid.
+
+Ensure that the project is properly structured and documented.
+
+If a required external service is unavailable, implement the best valid alternative and clearly document the limitation.
+
+Do not stop at a visual preview or code generation stage.
+
+Deliver the complete working application within the capabilities of the environment.

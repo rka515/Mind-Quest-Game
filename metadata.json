@@ -1,0 +1,6 @@
+{
+  "name": "MindQuest — The Secret Hunt",
+  "description": "Think. Guess. Discover. A mystery treasure-hunt number guessing arcade game with Nox the robot, live proximity radar, smart hints, achievements, and persistent stats.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
