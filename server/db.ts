@@ -1,6 +1,152 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { Pool, types } from 'pg';
+import type { SQLInputValue } from 'node:sqlite';
+
+export interface DatabaseStatement {
+  get<T extends object>(...values: unknown[]): Promise<T | undefined>;
+  all<T extends object>(...values: unknown[]): Promise<T[]>;
+  run(...values: unknown[]): Promise<void>;
+}
+
+export interface Database {
+  prepare(sql: string): DatabaseStatement;
+}
+
+class SqliteDatabase implements Database {
+  private readonly db: DatabaseSync;
+
+  constructor(db: DatabaseSync) {
+    this.db = db;
+  }
+
+  prepare(sql: string): DatabaseStatement {
+    const statement = this.db.prepare(sql);
+    return {
+      get: async <T extends object>(...values: unknown[]) =>
+        statement.get(...(values as SQLInputValue[])) as T | undefined,
+      all: async <T extends object>(...values: unknown[]) =>
+        statement.all(...(values as SQLInputValue[])) as T[],
+      run: async (...values: unknown[]) => {
+        statement.run(...(values as SQLInputValue[]));
+      },
+    };
+  }
+}
+
+export function createSqliteDatabase(db: DatabaseSync): Database {
+  return new SqliteDatabase(db);
+}
+
+class PostgresDatabase implements Database {
+  private readonly pool: Pool;
+
+  constructor(pool: Pool) {
+    this.pool = pool;
+  }
+
+  prepare(sql: string): DatabaseStatement {
+    const postgresSql = toPostgresSql(sql);
+    return {
+      get: async <T extends object>(...values: unknown[]) => {
+        const result = await this.pool.query(postgresSql, values);
+        return normalizeRow(result.rows[0]) as T | undefined;
+      },
+      all: async <T extends object>(...values: unknown[]) => {
+        const result = await this.pool.query(postgresSql, values);
+        return result.rows.map((row) => normalizeRow(row) as T);
+      },
+      run: async (...values: unknown[]) => {
+        await this.pool.query(postgresSql, values);
+      },
+    };
+  }
+}
+
+export function toPostgresSql(sql: string): string {
+  let output = '';
+  let parameterIndex = 0;
+  let quote: "'" | '"' | null = null;
+
+  for (let index = 0; index < sql.length; index += 1) {
+    const character = sql[index];
+    if (quote) {
+      output += character;
+      if (character === quote) {
+        if (sql[index + 1] === quote) {
+          output += sql[index + 1];
+          index += 1;
+        } else {
+          quote = null;
+        }
+      }
+    } else if (character === "'" || character === '"') {
+      quote = character;
+      output += character;
+    } else if (character === '?') {
+      parameterIndex += 1;
+      output += `$${parameterIndex}`;
+    } else {
+      output += character;
+    }
+  }
+
+  return output.replace(/datetime\('now'\)/gi, 'CURRENT_TIMESTAMP');
+}
+
+function normalizeRow(row: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!row) return undefined;
+  return Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [
+      key,
+      value instanceof Date ? value.toISOString() : value,
+    ])
+  );
+}
+
+export async function getDatabase(): Promise<Database> {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('DATABASE_URL must be configured in production.');
+    }
+    return new SqliteDatabase(getDb());
+  }
+
+  types.setTypeParser(20, (value) => Number(value));
+  const pool = new Pool({
+    connectionString: databaseUrl,
+    max: 5,
+    ssl: { rejectUnauthorized: true },
+  });
+
+  try {
+    await pool.query('SELECT 1');
+    const schema = fs.readFileSync(path.resolve(process.cwd(), 'backend/schema.sql'), 'utf8');
+    await pool.query(schema);
+    await seedPostgresAchievements(pool);
+    return new PostgresDatabase(pool);
+  } catch (error) {
+    await pool.end();
+    throw error;
+  }
+}
+
+async function seedPostgresAchievements(pool: Pool): Promise<void> {
+  for (const item of ACHIEVEMENT_DEFINITIONS) {
+    await pool.query(
+      `INSERT INTO achievements (achievement_key, title, description, icon, unlock_condition)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (achievement_key) DO UPDATE SET
+         title = EXCLUDED.title,
+         description = EXCLUDED.description,
+         icon = EXCLUDED.icon,
+         unlock_condition = EXCLUDED.unlock_condition`,
+      [item.key, item.title, item.description, item.icon, item.unlockCondition]
+    );
+  }
+}
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = process.env.DATABASE_PATH

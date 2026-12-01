@@ -7,7 +7,7 @@ MindQuest is a full-stack, mobile-first arcade number-guessing game featuring **
 ## Architecture
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4, Motion, Lucide Icons, Canvas Confetti, Vite + `vite-plugin-pwa`.
 - **Backend**: Node.js + Express (`server.ts`, `server/`) running on port `3000`. All secret number generation (`crypto.randomInt`), guess evaluation, proximity rings, hints, timers, scoring, and achievement unlocks are strictly server-authoritative.
-- **Database**: Embedded SQLite via Node 22 `node:sqlite` (`data/mindquest.db`) with foreign keys, WAL mode, unique constraints, and indexes (plus a matching PostgreSQL DDL schema in `backend/schema.sql`).
+- **Database**: SQLite via Node `node:sqlite` for local development; production can use PostgreSQL via `DATABASE_URL` and `backend/schema.sql`. Player accounts, sessions, statistics, and preferences are stored server-side.
 - **Authentication**: Automatic persistent guest sessions via `HttpOnly` signed cookies, plus optional username/password registration & login (`scrypt` password hashing) that preserves guest progress.
 
 ## Quick Start

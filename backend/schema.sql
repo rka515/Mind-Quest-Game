@@ -1,12 +1,11 @@
--- PostgreSQL Schema Reference for MindQuest — The Secret Hunt
--- Mirrors the relational schema used by the runtime SQLite database.
+-- PostgreSQL schema initialized at startup when DATABASE_URL is configured.
 
 CREATE TABLE IF NOT EXISTS players (
   id TEXT PRIMARY KEY,
   display_name TEXT NOT NULL DEFAULT 'Treasure Hunter',
   username TEXT UNIQUE,
   password_hash TEXT,
-  is_guest BOOLEAN NOT NULL DEFAULT TRUE,
+  is_guest SMALLINT NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -30,7 +29,7 @@ CREATE TABLE IF NOT EXISTS game_sessions (
   attempts_limit INTEGER,
   hints_used INTEGER NOT NULL DEFAULT 0,
   hints_limit INTEGER NOT NULL DEFAULT 3,
-  hints_history_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  hints_history_json TEXT NOT NULL DEFAULT '[]',
   started_at BIGINT NOT NULL,
   completed_at BIGINT,
   elapsed_time_ms BIGINT NOT NULL DEFAULT 0,
@@ -91,9 +90,9 @@ CREATE TABLE IF NOT EXISTS player_statistics (
 CREATE TABLE IF NOT EXISTS player_preferences (
   player_id TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
   theme TEXT NOT NULL DEFAULT 'golden-night' CHECK (theme IN ('golden-night', 'ember', 'midnight-gold')),
-  sound_enabled BOOLEAN NOT NULL DEFAULT TRUE,
-  animations_enabled BOOLEAN NOT NULL DEFAULT TRUE,
-  reduced_motion BOOLEAN NOT NULL DEFAULT FALSE,
+  sound_enabled SMALLINT NOT NULL DEFAULT 1,
+  animations_enabled SMALLINT NOT NULL DEFAULT 1,
+  reduced_motion SMALLINT NOT NULL DEFAULT 0,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

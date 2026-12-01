@@ -2,6 +2,9 @@
 
 All endpoints live under `/api` and require `X-Requested-With: XMLHttpRequest` (or matching `Origin`) for state-changing requests.
 
+## Service Health
+- `GET /api/health` — Returns the API service status without requiring a player session.
+
 ## Auth & Identity
 - `GET /api/auth/me` — Returns current player profile (auto-provisions guest cookie if absent) and preferences.
 - `PATCH /api/auth/profile` — Updates `displayName`.

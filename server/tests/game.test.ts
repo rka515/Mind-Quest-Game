@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import express from 'express';
-import { getDb, resetDbInstanceForTests } from '../db.ts';
+import { createSqliteDatabase, getDb, resetDbInstanceForTests, toPostgresSql } from '../db.ts';
 import {
   calculateScore,
   DIFFICULTY_CONFIGS,
@@ -11,20 +11,21 @@ import {
   generateSmartHint,
 } from '../gameEngine.ts';
 import { createApiRouter } from '../routes.ts';
+import { validateAuthConfig } from '../auth.ts';
 
 async function startTestApp() {
-  const db = getDb(':memory:');
-  resetDbInstanceForTests(db);
+  const sqliteDb = getDb(':memory:');
+  resetDbInstanceForTests(sqliteDb);
   const app = express();
   app.use(express.json());
-  app.use('/api', createApiRouter(db));
+  app.use('/api', createApiRouter(createSqliteDatabase(sqliteDb)));
 
   const server = await new Promise<import('node:http').Server>((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
   const addr = server.address() as import('node:net').AddressInfo;
   const baseUrl = `http://127.0.0.1:${addr.port}/api`;
-  return { db, server, baseUrl };
+  return { db: sqliteDb, server, baseUrl };
 }
 
 class CookieClient {
@@ -56,6 +57,29 @@ test('random secret generation stays within difficulty bounds', () => {
   for (let i = 0; i < 200; i++) {
     const val = generateSecretNumber(1, 20);
     assert.ok(val >= 1 && val <= 20);
+  }
+});
+
+test('PostgreSQL SQL translation preserves quoted question marks and translates placeholders', () => {
+  assert.equal(
+    toPostgresSql(`SELECT ?, 'why?', "?" WHERE created_at = datetime('now') AND id = ?`),
+    `SELECT $1, 'why?', "?" WHERE created_at = CURRENT_TIMESTAMP AND id = $2`
+  );
+});
+
+test('production authentication requires a stable environment secret', () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousSessionSecret = process.env.SESSION_SECRET;
+  process.env.NODE_ENV = 'production';
+  delete process.env.SESSION_SECRET;
+
+  try {
+    assert.throws(validateAuthConfig, /SESSION_SECRET must contain at least 32 characters/);
+  } finally {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+    if (previousSessionSecret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = previousSessionSecret;
   }
 });
 
@@ -151,6 +175,10 @@ test('full API flow: guest identity, secret protection, guesses, hints, win, sta
   try {
     const client = new CookieClient(baseUrl);
     const otherClient = new CookieClient(baseUrl);
+
+    const health = await client.request('/health');
+    assert.equal(health.status, 200);
+    assert.equal(health.data.status, 'ok');
 
     const me = await client.request('/auth/me');
     assert.equal(me.status, 200);
@@ -283,6 +311,41 @@ test('full API flow: guest identity, secret protection, guesses, hints, win, sta
   }
 });
 
+test('serializes concurrent guesses for the same player session', async () => {
+  const { db, server, baseUrl } = await startTestApp();
+  try {
+    const client = new CookieClient(baseUrl);
+    await client.request('/auth/me');
+
+    const started = await client.request('/game/start', {
+      method: 'POST',
+      body: JSON.stringify({ difficulty: 'medium' }),
+    });
+    const sessionId = started.data.session.id;
+    const secret = (
+      db.prepare('SELECT secret_number FROM game_sessions WHERE id = ?').get(sessionId) as {
+        secret_number: number;
+      }
+    ).secret_number;
+    const guess = secret === 1 ? 2 : 1;
+    const request = () =>
+      client.request('/game/guess', {
+        method: 'POST',
+        body: JSON.stringify({ sessionId, guess }),
+      });
+
+    const responses = await Promise.all([request(), request()]);
+    assert.deepEqual(
+      responses.map((response) => response.status).sort(),
+      [200, 409]
+    );
+    assert.equal(responses.find((response) => response.status === 200)?.data.session.attemptsUsed, 1);
+  } finally {
+    server.close();
+    resetDbInstanceForTests(null);
+  }
+});
+
 test('cookieless Bearer token flow works across all 4 difficulties (iframe-safe)', async () => {
   const { db, server, baseUrl } = await startTestApp();
   try {
@@ -329,7 +392,13 @@ test('cookieless Bearer token flow works across all 4 difficulties (iframe-safe)
         headers: authHeaders,
         body: JSON.stringify({ sessionId }),
       });
-      assert.equal(hintRes.status, 200);
+      if (hintRes.status === 200) {
+        await hintRes.json();
+      } else {
+        assert.equal(hintRes.status, 400);
+        const hintError = await hintRes.json();
+        assert.match(hintError.error, /already narrowed the target down too far/);
+      }
 
       const gWin = await fetch(`${baseUrl}/game/guess`, {
         method: 'POST',

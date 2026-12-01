@@ -25,6 +25,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [confirmTarget, setConfirmTarget] = useState<'stats' | 'history' | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   const handleConfirmAction = async () => {
     if (!confirmTarget) return;
@@ -37,9 +38,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         await onClearHistory();
         setStatusNotice('Completed game history has been cleared.');
       }
+      setStatusError(null);
+      setConfirmTarget(null);
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : 'Unable to complete the requested action.');
     } finally {
       setBusy(false);
-      setConfirmTarget(null);
     }
   };
 
@@ -60,6 +64,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           className="rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] px-4 py-3 text-sm text-[var(--accent-warm)]"
         >
           {statusNotice}
+        </div>
+      )}
+      {statusError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-[#FF8C00]/40 bg-[#221206] px-4 py-3 text-sm text-[#FFB347]"
+        >
+          {statusError}
         </div>
       )}
 
@@ -219,7 +231,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
           <button
             type="button"
-            onClick={() => setConfirmTarget('history')}
+            onClick={() => {
+              setStatusError(null);
+              setConfirmTarget('history');
+            }}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#0A0A0A] px-4 text-sm font-semibold text-[var(--text-muted)] hover:border-[#FF8C00]/50 hover:text-white"
           >
             <Trash2 className="h-4 w-4 text-[#FF8C00]" aria-hidden="true" />
@@ -228,7 +243,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
           <button
             type="button"
-            onClick={() => setConfirmTarget('stats')}
+            onClick={() => {
+              setStatusError(null);
+              setConfirmTarget('stats');
+            }}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#C65D00]/50 bg-[#1B0E06] px-4 text-sm font-semibold text-[#FFB347] hover:bg-[#2A1508]"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -263,7 +281,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         }
         confirmLabel={confirmTarget === 'stats' ? 'Reset Statistics' : 'Clear History'}
         isBusy={busy}
-        onCancel={() => setConfirmTarget(null)}
+        onCancel={() => {
+          setStatusError(null);
+          setConfirmTarget(null);
+        }}
         onConfirm={() => void handleConfirmAction()}
       />
     </div>

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
-import express, { type Request, type Response, type Router } from 'express';
+import express, { type Request, type RequestHandler, type Response, type Router } from 'express';
+import type { Database } from './db.ts';
 import {
   type AuthenticatedRequest,
   createGuestPlayer,
@@ -74,6 +74,14 @@ interface DbGuessRow {
 const VALID_DIFFICULTIES = new Set<Difficulty>(['easy', 'medium', 'hard', 'extreme']);
 const VALID_THEMES = new Set<ThemeId>(['golden-night', 'ember', 'midnight-gold']);
 
+function asyncRoute(
+  handler: (req: Request, res: Response) => Promise<void>
+): RequestHandler {
+  return (req, res, next) => {
+    void handler(req, res).catch(next);
+  };
+}
+
 // Simple sliding-window rate limiter per player + bucket
 const rateBuckets = new Map<string, number[]>();
 function isRateLimited(key: string, maxRequests: number, windowMs: number): boolean {
@@ -88,15 +96,15 @@ function isRateLimited(key: string, maxRequests: number, windowMs: number): bool
   return false;
 }
 
-function getGuessesForSession(db: DatabaseSync, sessionId: string): GuessRecord[] {
-  const rows = db
+async function getGuessesForSession(db: Database, sessionId: string): Promise<GuessRecord[]> {
+  const rows = await db
     .prepare(
       `SELECT id, guess_value, result, proximity, trend, radar_ring, angle_deg, sequence_number, created_at
        FROM guesses
        WHERE game_session_id = ?
        ORDER BY sequence_number ASC`
     )
-    .all(sessionId) as unknown as DbGuessRow[];
+    .all<DbGuessRow>(sessionId);
 
   return rows.map((r) => ({
     id: r.id,
@@ -120,22 +128,25 @@ function parseHints(jsonStr: string): HintRecord[] {
   }
 }
 
-function synchronizeActiveTimeout(db: DatabaseSync, session: DbGameSessionRow): DbGameSessionRow {
+async function synchronizeActiveTimeout(
+  db: Database,
+  session: DbGameSessionRow
+): Promise<DbGameSessionRow> {
   if (session.status !== 'active' || session.time_limit_ms === null) {
     return session;
   }
   const now = Date.now();
   const elapsed = Math.max(0, now - session.started_at);
   if (elapsed >= session.time_limit_ms) {
-    db.prepare(
+    await db.prepare(
       `UPDATE game_sessions
        SET status = 'lost', completed_at = ?, elapsed_time_ms = ?, loss_reason = 'time_expired'
        WHERE id = ? AND status = 'active'`
     ).run(now, session.time_limit_ms, session.id);
 
-    db.prepare(
+    await db.prepare(
       `UPDATE player_statistics
-       SET games_played = games_played + 1, updated_at = datetime('now')
+       SET games_played = games_played + 1, updated_at = CURRENT_TIMESTAMP
        WHERE player_id = ?`
     ).run(session.player_id);
 
@@ -150,12 +161,12 @@ function synchronizeActiveTimeout(db: DatabaseSync, session: DbGameSessionRow): 
   return session;
 }
 
-function sanitizeSession(
-  db: DatabaseSync,
+async function sanitizeSession(
+  db: Database,
   session: DbGameSessionRow,
   newlyUnlockedAchievements?: UnlockedAchievement[]
-): SanitizedGameSession {
-  const guesses = getGuessesForSession(db, session.id);
+): Promise<SanitizedGameSession> {
+  const guesses = await getGuessesForSession(db, session.id);
   const hints = parseHints(session.hints_history_json);
 
   const liveElapsed =
@@ -210,16 +221,15 @@ function sanitizeSession(
   return payload;
 }
 
-function getPlayerStatistics(db: DatabaseSync, playerId: string): PlayerStatistics {
-  const stats = db
+async function getPlayerStatistics(db: Database, playerId: string): Promise<PlayerStatistics> {
+  const stats = await db
     .prepare(
       `SELECT games_played, games_won, total_guesses, total_win_guesses,
               best_score, best_time_ms, highest_difficulty_won,
               wins_easy, wins_medium, wins_hard, wins_extreme
        FROM player_statistics WHERE player_id = ?`
     )
-    .get(playerId) as
-    | {
+    .get<{
         games_played: number;
         games_won: number;
         total_guesses: number;
@@ -231,16 +241,19 @@ function getPlayerStatistics(db: DatabaseSync, playerId: string): PlayerStatisti
         wins_medium: number;
         wins_hard: number;
         wins_extreme: number;
-      }
-    | undefined;
+      }>(playerId);
 
-  const achTotals = db
+  const achTotals = await db
     .prepare(
       `SELECT
         (SELECT COUNT(*) FROM achievements) AS total_count,
         (SELECT COUNT(*) FROM player_achievements WHERE player_id = ?) AS unlocked_count`
     )
-    .get(playerId) as { total_count: number; unlocked_count: number };
+    .get<{ total_count: number; unlocked_count: number }>(playerId);
+
+  if (!achTotals) {
+    throw new Error('Failed to load achievement totals.');
+  }
 
   if (!stats) {
     return {
@@ -285,20 +298,18 @@ function getPlayerStatistics(db: DatabaseSync, playerId: string): PlayerStatisti
   };
 }
 
-function getPlayerPreferences(db: DatabaseSync, playerId: string): PlayerPreferences {
-  const row = db
+async function getPlayerPreferences(db: Database, playerId: string): Promise<PlayerPreferences> {
+  const row = await db
     .prepare(
       `SELECT theme, sound_enabled, animations_enabled, reduced_motion
        FROM player_preferences WHERE player_id = ?`
     )
-    .get(playerId) as
-    | {
+    .get<{
         theme: ThemeId;
         sound_enabled: number;
         animations_enabled: number;
         reduced_motion: number;
-      }
-    | undefined;
+      }>(playerId);
 
   if (!row) {
     return {
@@ -317,8 +328,8 @@ function getPlayerPreferences(db: DatabaseSync, playerId: string): PlayerPrefere
   };
 }
 
-function getPlayerAchievements(db: DatabaseSync, playerId: string): AchievementItem[] {
-  const rows = db
+async function getPlayerAchievements(db: Database, playerId: string): Promise<AchievementItem[]> {
+  const rows = await db
     .prepare(
       `SELECT a.id, a.achievement_key, a.title, a.description, a.icon, a.unlock_condition,
               pa.unlocked_at
@@ -327,7 +338,7 @@ function getPlayerAchievements(db: DatabaseSync, playerId: string): AchievementI
          ON pa.achievement_id = a.id AND pa.player_id = ?
        ORDER BY a.id ASC`
     )
-    .all(playerId) as Array<{
+    .all<{
     id: number;
     achievement_key: string;
     title: string;
@@ -335,7 +346,7 @@ function getPlayerAchievements(db: DatabaseSync, playerId: string): AchievementI
     icon: string;
     unlock_condition: string;
     unlocked_at: string | null;
-  }>;
+  }>(playerId);
 
   return rows.map((r) => ({
     id: r.id,
@@ -349,7 +360,7 @@ function getPlayerAchievements(db: DatabaseSync, playerId: string): AchievementI
   }));
 }
 
-export function createApiRouter(db: DatabaseSync): Router {
+export function createApiRouter(db: Database): Router {
   const router = express.Router();
 
   router.get('/health', (_req: Request, res: Response) => {
@@ -360,16 +371,16 @@ export function createApiRouter(db: DatabaseSync): Router {
   router.use(resolvePlayerMiddleware(db));
 
   // --- Auth & Player Identity ---
-  router.get('/auth/me', (req: Request, res: Response) => {
+  router.get('/auth/me', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     res.json({
       player: authReq.player,
-      preferences: getPlayerPreferences(db, authReq.player.id),
+      preferences: await getPlayerPreferences(db, authReq.player.id),
       sessionToken: authReq.rawSessionToken,
     });
-  });
+  }));
 
-  router.patch('/auth/profile', (req: Request, res: Response) => {
+  router.patch('/auth/profile', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     const rawName = typeof req.body?.displayName === 'string' ? req.body.displayName.trim() : '';
     if (!rawName || rawName.length < 2 || rawName.length > 24) {
@@ -377,7 +388,7 @@ export function createApiRouter(db: DatabaseSync): Router {
       return;
     }
     const cleanName = rawName.replace(/[<>]/g, '');
-    db.prepare(`UPDATE players SET display_name = ?, updated_at = datetime('now') WHERE id = ?`).run(
+    await db.prepare(`UPDATE players SET display_name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(
       cleanName,
       authReq.player.id
     );
@@ -387,9 +398,9 @@ export function createApiRouter(db: DatabaseSync): Router {
         displayName: cleanName,
       },
     });
-  });
+  }));
 
-  router.post('/auth/register', (req: Request, res: Response) => {
+  router.post('/auth/register', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     if (isRateLimited(`auth:${authReq.player.id}`, 10, 60_000)) {
       res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
@@ -412,7 +423,7 @@ export function createApiRouter(db: DatabaseSync): Router {
       return;
     }
 
-    const existing = db.prepare('SELECT id FROM players WHERE username = ?').get(username);
+    const existing = await db.prepare('SELECT id FROM players WHERE username = ?').get<{ id: string }>(username);
     if (existing) {
       res.status(409).json({ error: 'That username is already claimed.' });
       return;
@@ -422,13 +433,13 @@ export function createApiRouter(db: DatabaseSync): Router {
 
     if (authReq.player.isGuest) {
       // Upgrade current guest player so they keep all stats, games, and achievements
-      db.prepare(
+      await db.prepare(
         `UPDATE players
-         SET username = ?, password_hash = ?, display_name = ?, is_guest = 0, updated_at = datetime('now')
+         SET username = ?, password_hash = ?, display_name = ?, is_guest = 0, updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`
       ).run(username, passwordHash, displayName, authReq.player.id);
 
-      const newToken = createSessionToken(db, authReq.player.id);
+      const newToken = await createSessionToken(db, authReq.player.id);
       setSessionCookie(req, res, newToken);
 
       res.status(201).json({
@@ -445,25 +456,29 @@ export function createApiRouter(db: DatabaseSync): Router {
 
     // Create a fresh registered account
     const id = `plr_${crypto.randomUUID()}`;
-    db.prepare(
+    await db.prepare(
       `INSERT INTO players (id, display_name, username, password_hash, is_guest)
        VALUES (?, ?, ?, ?, 0)`
     ).run(id, displayName, username, passwordHash);
-    db.prepare('INSERT INTO player_statistics (player_id) VALUES (?)').run(id);
-    db.prepare('INSERT INTO player_preferences (player_id) VALUES (?)').run(id);
+    await db.prepare('INSERT INTO player_statistics (player_id) VALUES (?)').run(id);
+    await db.prepare('INSERT INTO player_preferences (player_id) VALUES (?)').run(id);
 
-    const newToken = createSessionToken(db, id);
+    const newToken = await createSessionToken(db, id);
     setSessionCookie(req, res, newToken);
 
-    const created = db
+    const created = await db
       .prepare('SELECT id, display_name, username, is_guest, created_at FROM players WHERE id = ?')
-      .get(id) as {
+      .get<{
       id: string;
       display_name: string;
       username: string;
       is_guest: number;
       created_at: string;
-    };
+    }>(id);
+
+    if (!created) {
+      throw new Error('Failed to load the newly created player.');
+    }
 
     res.status(201).json({
       player: {
@@ -475,9 +490,9 @@ export function createApiRouter(db: DatabaseSync): Router {
       },
       sessionToken: newToken,
     });
-  });
+  }));
 
-  router.post('/auth/login', (req: Request, res: Response) => {
+  router.post('/auth/login', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     if (isRateLimited(`auth:${authReq.player.id}`, 10, 60_000)) {
       res.status(429).json({ error: 'Too many login attempts. Please wait a moment.' });
@@ -492,27 +507,25 @@ export function createApiRouter(db: DatabaseSync): Router {
       return;
     }
 
-    const row = db
+    const row = await db
       .prepare(
         'SELECT id, display_name, username, password_hash, is_guest, created_at FROM players WHERE username = ?'
       )
-      .get(username) as
-      | {
+      .get<{
           id: string;
           display_name: string;
           username: string;
           password_hash: string | null;
           is_guest: number;
           created_at: string;
-        }
-      | undefined;
+        }>(username);
 
     if (!row || !row.password_hash || !verifyPassword(password, row.password_hash)) {
       res.status(401).json({ error: 'Invalid username or password.' });
       return;
     }
 
-    const newToken = createSessionToken(db, row.id);
+    const newToken = await createSessionToken(db, row.id);
     setSessionCookie(req, res, newToken);
 
     res.json({
@@ -523,56 +536,56 @@ export function createApiRouter(db: DatabaseSync): Router {
         isGuest: row.is_guest === 1,
         createdAt: row.created_at,
       },
-      preferences: getPlayerPreferences(db, row.id),
+      preferences: await getPlayerPreferences(db, row.id),
       sessionToken: newToken,
     });
-  });
+  }));
 
-  router.post('/auth/logout', (req: Request, res: Response) => {
+  router.post('/auth/logout', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
-    db.prepare('DELETE FROM player_sessions WHERE token_hash = ?').run(authReq.sessionTokenHash);
+    await db.prepare('DELETE FROM player_sessions WHERE token_hash = ?').run(authReq.sessionTokenHash);
 
-    const guest = createGuestPlayer(db);
-    const newToken = createSessionToken(db, guest.id);
+    const guest = await createGuestPlayer(db);
+    const newToken = await createSessionToken(db, guest.id);
     setSessionCookie(req, res, newToken);
 
     res.json({
       player: guest,
-      preferences: getPlayerPreferences(db, guest.id),
+      preferences: await getPlayerPreferences(db, guest.id),
       sessionToken: newToken,
     });
-  });
+  }));
 
   // --- Game Session Endpoints ---
   router.get('/game/difficulties', (_req: Request, res: Response) => {
     res.json({ difficulties: Object.values(DIFFICULTY_CONFIGS) });
   });
 
-  router.get('/game/active', (req: Request, res: Response) => {
+  router.get('/game/active', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
-    const row = db
+    const row = await db
       .prepare(
         `SELECT * FROM game_sessions
          WHERE player_id = ? AND status = 'active'
          ORDER BY started_at DESC LIMIT 1`
       )
-      .get(authReq.player.id) as DbGameSessionRow | undefined;
+      .get<DbGameSessionRow>(authReq.player.id);
 
     if (!row) {
       res.json({ session: null });
       return;
     }
 
-    const synced = synchronizeActiveTimeout(db, row);
+    const synced = await synchronizeActiveTimeout(db, row);
     if (synced.status !== 'active') {
-      res.json({ session: sanitizeSession(db, synced) });
+      res.json({ session: await sanitizeSession(db, synced) });
       return;
     }
 
-    res.json({ session: sanitizeSession(db, synced) });
-  });
+    res.json({ session: await sanitizeSession(db, synced) });
+  }));
 
-  router.post('/game/start', (req: Request, res: Response) => {
+  router.post('/game/start', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     const rawDifficulty = req.body?.difficulty;
 
@@ -586,20 +599,20 @@ export function createApiRouter(db: DatabaseSync): Router {
     const now = Date.now();
 
     // Mark any lingering active session as abandoned cleanly
-    const activeRows = db
+    const activeRows = await db
       .prepare(`SELECT id, started_at, attempts_used FROM game_sessions WHERE player_id = ? AND status = 'active'`)
-      .all(authReq.player.id) as Array<{ id: string; started_at: number; attempts_used: number }>;
+      .all<{ id: string; started_at: number; attempts_used: number }>(authReq.player.id);
 
     for (const active of activeRows) {
       const elapsed = Math.max(0, now - active.started_at);
-      db.prepare(
+      await db.prepare(
         `UPDATE game_sessions
          SET status = 'abandoned', completed_at = ?, elapsed_time_ms = ?, loss_reason = 'abandoned'
          WHERE id = ?`
       ).run(now, elapsed, active.id);
       if (active.attempts_used > 0) {
-        db.prepare(
-          `UPDATE player_statistics SET games_played = games_played + 1, updated_at = datetime('now') WHERE player_id = ?`
+        await db.prepare(
+          `UPDATE player_statistics SET games_played = games_played + 1, updated_at = CURRENT_TIMESTAMP WHERE player_id = ?`
         ).run(authReq.player.id);
       }
     }
@@ -607,7 +620,7 @@ export function createApiRouter(db: DatabaseSync): Router {
     const sessionId = `gm_${crypto.randomUUID()}`;
     const secretNumber = generateSecretNumber(cfg.min, cfg.max);
 
-    db.prepare(
+    await db.prepare(
       `INSERT INTO game_sessions (
         id, player_id, difficulty, number_range_min, number_range_max,
         secret_number, status, attempts_used, attempts_limit,
@@ -627,14 +640,18 @@ export function createApiRouter(db: DatabaseSync): Router {
       cfg.timeLimitMs
     );
 
-    const created = db
+    const created = await db
       .prepare('SELECT * FROM game_sessions WHERE id = ?')
-      .get(sessionId) as unknown as DbGameSessionRow;
+      .get<DbGameSessionRow>(sessionId);
 
-    res.status(201).json({ session: sanitizeSession(db, created) });
-  });
+    if (!created) {
+      throw new Error('Failed to load the newly created game session.');
+    }
 
-  router.post('/game/guess', (req: Request, res: Response) => {
+    res.status(201).json({ session: await sanitizeSession(db, created) });
+  }));
+
+  router.post('/game/guess', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
     const inputGuess = req.body?.guess;
@@ -661,20 +678,20 @@ export function createApiRouter(db: DatabaseSync): Router {
     }
     const rawGuess = parsedGuess;
 
-    const row = db
+    const row = await db
       .prepare('SELECT * FROM game_sessions WHERE id = ? AND player_id = ?')
-      .get(sessionId, authReq.player.id) as DbGameSessionRow | undefined;
+      .get<DbGameSessionRow>(sessionId, authReq.player.id);
 
     if (!row) {
       res.status(404).json({ error: 'Game session not found.' });
       return;
     }
 
-    const session = synchronizeActiveTimeout(db, row);
+    const session = await synchronizeActiveTimeout(db, row);
     if (session.status !== 'active') {
       res.status(409).json({
         error: 'This game session has already ended.',
-        session: sanitizeSession(db, session),
+        session: await sanitizeSession(db, session),
       });
       return;
     }
@@ -686,7 +703,7 @@ export function createApiRouter(db: DatabaseSync): Router {
       return;
     }
 
-    const existingGuesses = getGuessesForSession(db, session.id);
+    const existingGuesses = await getGuessesForSession(db, session.id);
     if (existingGuesses.some((g) => g.guessValue === rawGuess)) {
       res.status(409).json({ error: `You already tried ${rawGuess} in this round.` });
       return;
@@ -712,7 +729,7 @@ export function createApiRouter(db: DatabaseSync): Router {
     const elapsedTimeMs = Math.max(0, now - session.started_at);
     const newAttemptsUsed = session.attempts_used + 1;
 
-    db.prepare(
+    await db.prepare(
       `INSERT INTO guesses (
         game_session_id, guess_value, result, proximity, trend, radar_ring, angle_deg, sequence_number
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -727,9 +744,9 @@ export function createApiRouter(db: DatabaseSync): Router {
       sequenceNumber
     );
 
-    db.prepare(
+    await db.prepare(
       `UPDATE player_statistics
-       SET total_guesses = total_guesses + 1, updated_at = datetime('now')
+       SET total_guesses = total_guesses + 1, updated_at = CURRENT_TIMESTAMP
        WHERE player_id = ?`
     ).run(authReq.player.id);
 
@@ -743,7 +760,7 @@ export function createApiRouter(db: DatabaseSync): Router {
         hintsUsed: session.hints_used,
       });
 
-      db.prepare(
+      await db.prepare(
         `UPDATE game_sessions
          SET status = 'won', attempts_used = ?, completed_at = ?, elapsed_time_ms = ?,
              score = ?, performance_rating = ?, celebration_level = ?
@@ -759,13 +776,17 @@ export function createApiRouter(db: DatabaseSync): Router {
       );
 
       // Update player statistics cleanly
-      const currentStats = db
+      const currentStats = await db
         .prepare('SELECT best_score, best_time_ms, highest_difficulty_won FROM player_statistics WHERE player_id = ?')
-        .get(authReq.player.id) as {
+        .get<{
         best_score: number;
         best_time_ms: number | null;
         highest_difficulty_won: Difficulty | null;
-      };
+      }>(authReq.player.id);
+
+      if (!currentStats) {
+        throw new Error('Failed to load player statistics while recording a win.');
+      }
 
       const nextBestScore = Math.max(currentStats.best_score, scoreResult.score);
       const nextBestTime =
@@ -787,7 +808,7 @@ export function createApiRouter(db: DatabaseSync): Router {
               ? 'wins_hard'
               : 'wins_extreme';
 
-      db.prepare(
+      await db.prepare(
         `UPDATE player_statistics
          SET games_played = games_played + 1,
              games_won = games_won + 1,
@@ -796,18 +817,18 @@ export function createApiRouter(db: DatabaseSync): Router {
              best_time_ms = ?,
              highest_difficulty_won = ?,
              ${diffCol} = ${diffCol} + 1,
-             updated_at = datetime('now')
+             updated_at = CURRENT_TIMESTAMP
          WHERE player_id = ?`
       ).run(newAttemptsUsed, nextBestScore, nextBestTime, nextHighestDiff, authReq.player.id);
 
       // Evaluate and persist achievements
-      const existingAchRows = db
+      const existingAchRows = await db
         .prepare(
           `SELECT a.achievement_key FROM player_achievements pa
            JOIN achievements a ON a.id = pa.achievement_id
            WHERE pa.player_id = ?`
         )
-        .all(authReq.player.id) as Array<{ achievement_key: string }>;
+        .all<{ achievement_key: string }>(authReq.player.id);
 
       const alreadyUnlocked = new Set(existingAchRows.map((r) => r.achievement_key));
       const newKeys = evaluateUnlockedAchievements({
@@ -820,17 +841,23 @@ export function createApiRouter(db: DatabaseSync): Router {
       });
 
       if (newKeys.length > 0) {
-        const findAch = db.prepare('SELECT id, achievement_key, title, description, icon FROM achievements WHERE achievement_key = ?');
+        const findAch = db.prepare(
+          'SELECT id, achievement_key, title, description, icon FROM achievements WHERE achievement_key = ?'
+        );
         const insertAch = db.prepare(
-          `INSERT OR IGNORE INTO player_achievements (player_id, achievement_id, game_session_id)
-           VALUES (?, ?, ?)`
+          `INSERT INTO player_achievements (player_id, achievement_id, game_session_id)
+           VALUES (?, ?, ?) ON CONFLICT (player_id, achievement_id) DO NOTHING`
         );
         for (const key of newKeys) {
-          const ach = findAch.get(key) as
-            | { id: number; achievement_key: string; title: string; description: string; icon: string }
-            | undefined;
+          const ach = await findAch.get<{
+            id: number;
+            achievement_key: string;
+            title: string;
+            description: string;
+            icon: string;
+          }>(key);
           if (ach) {
-            insertAch.run(authReq.player.id, ach.id, session.id);
+            await insertAch.run(authReq.player.id, ach.id, session.id);
             newlyUnlocked.push({
               key: ach.achievement_key,
               title: ach.title,
@@ -842,29 +869,33 @@ export function createApiRouter(db: DatabaseSync): Router {
         }
       }
     } else if (session.attempts_limit !== null && newAttemptsUsed >= session.attempts_limit) {
-      db.prepare(
+      await db.prepare(
         `UPDATE game_sessions
          SET status = 'lost', attempts_used = ?, completed_at = ?, elapsed_time_ms = ?, loss_reason = 'attempts_exhausted'
          WHERE id = ?`
       ).run(newAttemptsUsed, now, elapsedTimeMs, session.id);
 
-      db.prepare(
+      await db.prepare(
         `UPDATE player_statistics
-         SET games_played = games_played + 1, updated_at = datetime('now')
+         SET games_played = games_played + 1, updated_at = CURRENT_TIMESTAMP
          WHERE player_id = ?`
       ).run(authReq.player.id);
     } else {
-      db.prepare(
+      await db.prepare(
         `UPDATE game_sessions SET attempts_used = ?, elapsed_time_ms = ? WHERE id = ?`
       ).run(newAttemptsUsed, elapsedTimeMs, session.id);
     }
 
-    const updated = db
+    const updated = await db
       .prepare('SELECT * FROM game_sessions WHERE id = ?')
-      .get(session.id) as unknown as DbGameSessionRow;
+      .get<DbGameSessionRow>(session.id);
+
+    if (!updated) {
+      throw new Error('Failed to reload the game session after submitting a guess.');
+    }
 
     res.json({
-      session: sanitizeSession(db, updated, newlyUnlocked),
+      session: await sanitizeSession(db, updated, newlyUnlocked),
       lastGuess: {
         guessValue: rawGuess,
         result: evaluation.result,
@@ -872,9 +903,9 @@ export function createApiRouter(db: DatabaseSync): Router {
         trend: evaluation.trend,
       },
     });
-  });
+  }));
 
-  router.post('/game/hint', (req: Request, res: Response) => {
+  router.post('/game/hint', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
 
@@ -888,20 +919,20 @@ export function createApiRouter(db: DatabaseSync): Router {
       return;
     }
 
-    const row = db
+    const row = await db
       .prepare('SELECT * FROM game_sessions WHERE id = ? AND player_id = ?')
-      .get(sessionId, authReq.player.id) as DbGameSessionRow | undefined;
+      .get<DbGameSessionRow>(sessionId, authReq.player.id);
 
     if (!row) {
       res.status(404).json({ error: 'Game session not found.' });
       return;
     }
 
-    const session = synchronizeActiveTimeout(db, row);
+    const session = await synchronizeActiveTimeout(db, row);
     if (session.status !== 'active') {
       res.status(409).json({
         error: 'Cannot request a hint on a finished game.',
-        session: sanitizeSession(db, session),
+        session: await sanitizeSession(db, session),
       });
       return;
     }
@@ -912,7 +943,7 @@ export function createApiRouter(db: DatabaseSync): Router {
     }
 
     const existingHints = parseHints(session.hints_history_json);
-    const guesses = getGuessesForSession(db, session.id);
+    const guesses = await getGuessesForSession(db, session.id);
 
     const hint = generateSmartHint({
       secretNumber: session.secret_number,
@@ -938,57 +969,61 @@ export function createApiRouter(db: DatabaseSync): Router {
     };
 
     const nextHints = [...existingHints, hintRecord];
-    db.prepare(
+    await db.prepare(
       `UPDATE game_sessions
        SET hints_used = ?, hints_history_json = ?
        WHERE id = ?`
     ).run(nextHints.length, JSON.stringify(nextHints), session.id);
 
-    const updated = db
+    const updated = await db
       .prepare('SELECT * FROM game_sessions WHERE id = ?')
-      .get(session.id) as unknown as DbGameSessionRow;
+      .get<DbGameSessionRow>(session.id);
+
+    if (!updated) {
+      throw new Error('Failed to reload the game session after recording a hint.');
+    }
 
     res.json({
       hint: hintRecord,
-      session: sanitizeSession(db, updated),
+      session: await sanitizeSession(db, updated),
     });
-  });
+  }));
 
-  router.get('/game/session/:sessionId', (req: Request, res: Response) => {
+  router.get('/game/session/:sessionId', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
-    const row = db
+    const row = await db
       .prepare('SELECT * FROM game_sessions WHERE id = ? AND player_id = ?')
-      .get(req.params.sessionId, authReq.player.id) as DbGameSessionRow | undefined;
+      .get<DbGameSessionRow>(req.params.sessionId, authReq.player.id);
 
     if (!row) {
       res.status(404).json({ error: 'Game session not found.' });
       return;
     }
 
-    const synced = synchronizeActiveTimeout(db, row);
-    res.json({ session: sanitizeSession(db, synced) });
-  });
+    const synced = await synchronizeActiveTimeout(db, row);
+    res.json({ session: await sanitizeSession(db, synced) });
+  }));
 
-  router.post('/game/session/:sessionId/resume', (req: Request, res: Response) => {
+  router.post('/game/session/:sessionId/resume', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
-    const row = db
+    const row = await db
       .prepare('SELECT * FROM game_sessions WHERE id = ? AND player_id = ?')
-      .get(req.params.sessionId, authReq.player.id) as DbGameSessionRow | undefined;
+      .get<DbGameSessionRow>(req.params.sessionId, authReq.player.id);
 
     if (!row) {
       res.status(404).json({ error: 'Game session not found.' });
       return;
     }
 
-    const synced = synchronizeActiveTimeout(db, row);
-    res.json({ session: sanitizeSession(db, synced) });
-  });
+    const synced = await synchronizeActiveTimeout(db, row);
+    res.json({ session: await sanitizeSession(db, synced) });
+  }));
 
-  router.post('/game/session/:sessionId/abandon', (req: Request, res: Response) => {
+  router.post('/game/session/:sessionId/abandon', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
-    const row = db
+    const row = await db
       .prepare('SELECT * FROM game_sessions WHERE id = ? AND player_id = ?')
-      .get(req.params.sessionId, authReq.player.id) as DbGameSessionRow | undefined;
+      .get<DbGameSessionRow>(req.params.sessionId, authReq.player.id);
 
     if (!row) {
       res.status(404).json({ error: 'Game session not found.' });
@@ -998,33 +1033,37 @@ export function createApiRouter(db: DatabaseSync): Router {
     if (row.status === 'active') {
       const now = Date.now();
       const elapsed = Math.max(0, now - row.started_at);
-      db.prepare(
+      await db.prepare(
         `UPDATE game_sessions
          SET status = 'abandoned', completed_at = ?, elapsed_time_ms = ?, loss_reason = 'abandoned'
          WHERE id = ?`
       ).run(now, elapsed, row.id);
 
       if (row.attempts_used > 0) {
-        db.prepare(
+        await db.prepare(
           `UPDATE player_statistics
-           SET games_played = games_played + 1, updated_at = datetime('now')
+           SET games_played = games_played + 1, updated_at = CURRENT_TIMESTAMP
            WHERE player_id = ?`
         ).run(authReq.player.id);
       }
     }
 
-    const updated = db
+    const updated = await db
       .prepare('SELECT * FROM game_sessions WHERE id = ?')
-      .get(row.id) as unknown as DbGameSessionRow;
+      .get<DbGameSessionRow>(row.id);
 
-    res.json({ session: sanitizeSession(db, updated) });
-  });
+    if (!updated) {
+      throw new Error('Failed to reload the game session after abandoning it.');
+    }
 
-  router.post('/game/session/:sessionId/finish', (req: Request, res: Response) => {
+    res.json({ session: await sanitizeSession(db, updated) });
+  }));
+
+  router.post('/game/session/:sessionId/finish', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
-    const row = db
+    const row = await db
       .prepare('SELECT * FROM game_sessions WHERE id = ? AND player_id = ?')
-      .get(req.params.sessionId, authReq.player.id) as DbGameSessionRow | undefined;
+      .get<DbGameSessionRow>(req.params.sessionId, authReq.player.id);
 
     if (!row) {
       res.status(404).json({ error: 'Game session not found.' });
@@ -1032,23 +1071,23 @@ export function createApiRouter(db: DatabaseSync): Router {
     }
 
     // Server-authoritative check: clients cannot force a win or custom score
-    const synced = synchronizeActiveTimeout(db, row);
-    res.json({ session: sanitizeSession(db, synced) });
-  });
+    const synced = await synchronizeActiveTimeout(db, row);
+    res.json({ session: await sanitizeSession(db, synced) });
+  }));
 
-  router.get('/game/history', (req: Request, res: Response) => {
+  router.get('/game/history', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     const limitParam = Number(req.query.limit ?? 20);
     const limit = Number.isFinite(limitParam) ? Math.min(50, Math.max(1, Math.floor(limitParam))) : 20;
 
-    const rows = db
+    const rows = await db
       .prepare(
         `SELECT * FROM game_sessions
          WHERE player_id = ? AND status != 'active'
          ORDER BY COALESCE(completed_at, started_at) DESC
          LIMIT ?`
       )
-      .all(authReq.player.id, limit) as unknown as DbGameSessionRow[];
+      .all<DbGameSessionRow>(authReq.player.id, limit);
 
     const history = rows.map((row) => ({
       id: row.id,
@@ -1069,27 +1108,27 @@ export function createApiRouter(db: DatabaseSync): Router {
     }));
 
     res.json({ history });
-  });
+  }));
 
-  router.delete('/game/history', (req: Request, res: Response) => {
+  router.delete('/game/history', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     if (req.body?.confirm !== true) {
       res.status(400).json({ error: 'Explicit confirmation is required to clear game history.' });
       return;
     }
 
-    db.prepare(`DELETE FROM game_sessions WHERE player_id = ? AND status != 'active'`).run(
+    await db.prepare(`DELETE FROM game_sessions WHERE player_id = ? AND status != 'active'`).run(
       authReq.player.id
     );
     res.json({ cleared: true });
-  });
+  }));
 
   // --- Statistics & Achievements ---
-  router.get('/statistics', (req: Request, res: Response) => {
+  router.get('/statistics', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
-    const statistics = getPlayerStatistics(db, authReq.player.id);
+    const statistics = await getPlayerStatistics(db, authReq.player.id);
 
-    const recentRows = db
+    const recentRows = await db
       .prepare(
         `SELECT id, difficulty, status, attempts_used, hints_used, elapsed_time_ms, score,
                 performance_rating, celebration_level, secret_number, completed_at, started_at
@@ -1098,7 +1137,7 @@ export function createApiRouter(db: DatabaseSync): Router {
          ORDER BY COALESCE(completed_at, started_at) DESC
          LIMIT 12`
       )
-      .all(authReq.player.id) as Array<{
+      .all<{
       id: string;
       difficulty: Difficulty;
       status: GameStatus;
@@ -1111,7 +1150,7 @@ export function createApiRouter(db: DatabaseSync): Router {
       secret_number: number;
       completed_at: number | null;
       started_at: number;
-    }>;
+    }>(authReq.player.id);
 
     res.json({
       statistics,
@@ -1129,50 +1168,50 @@ export function createApiRouter(db: DatabaseSync): Router {
         completedAt: r.completed_at ?? r.started_at,
       })),
     });
-  });
+  }));
 
-  router.post('/statistics/reset', (req: Request, res: Response) => {
+  router.post('/statistics/reset', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
     if (req.body?.confirm !== true) {
       res.status(400).json({ error: 'Explicit confirmation is required to reset statistics.' });
       return;
     }
 
-    db.prepare(
+    await db.prepare(
       `UPDATE player_statistics
        SET games_played = 0, games_won = 0, total_guesses = 0, total_win_guesses = 0,
            best_score = 0, best_time_ms = NULL, highest_difficulty_won = NULL,
            wins_easy = 0, wins_medium = 0, wins_hard = 0, wins_extreme = 0,
-           updated_at = datetime('now')
+           updated_at = CURRENT_TIMESTAMP
        WHERE player_id = ?`
     ).run(authReq.player.id);
 
-    db.prepare('DELETE FROM player_achievements WHERE player_id = ?').run(authReq.player.id);
-    db.prepare(`DELETE FROM game_sessions WHERE player_id = ? AND status != 'active'`).run(
+    await db.prepare('DELETE FROM player_achievements WHERE player_id = ?').run(authReq.player.id);
+    await db.prepare(`DELETE FROM game_sessions WHERE player_id = ? AND status != 'active'`).run(
       authReq.player.id
     );
 
     res.json({
       reset: true,
-      statistics: getPlayerStatistics(db, authReq.player.id),
-      achievements: getPlayerAchievements(db, authReq.player.id),
+      statistics: await getPlayerStatistics(db, authReq.player.id),
+      achievements: await getPlayerAchievements(db, authReq.player.id),
     });
-  });
+  }));
 
-  router.get('/achievements', (req: Request, res: Response) => {
+  router.get('/achievements', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
-    res.json({ achievements: getPlayerAchievements(db, authReq.player.id) });
-  });
+    res.json({ achievements: await getPlayerAchievements(db, authReq.player.id) });
+  }));
 
   // --- Settings & Preferences ---
-  router.get('/settings', (req: Request, res: Response) => {
+  router.get('/settings', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
-    res.json({ preferences: getPlayerPreferences(db, authReq.player.id) });
-  });
+    res.json({ preferences: await getPlayerPreferences(db, authReq.player.id) });
+  }));
 
-  router.put('/settings', (req: Request, res: Response) => {
+  router.put('/settings', asyncRoute(async (req, res) => {
     const authReq = req as AuthenticatedRequest;
-    const current = getPlayerPreferences(db, authReq.player.id);
+    const current = await getPlayerPreferences(db, authReq.player.id);
 
     const theme =
       typeof req.body?.theme === 'string' && VALID_THEMES.has(req.body.theme as ThemeId)
@@ -1187,9 +1226,9 @@ export function createApiRouter(db: DatabaseSync): Router {
     const reducedMotion =
       typeof req.body?.reducedMotion === 'boolean' ? req.body.reducedMotion : current.reducedMotion;
 
-    db.prepare(
+    await db.prepare(
       `UPDATE player_preferences
-       SET theme = ?, sound_enabled = ?, animations_enabled = ?, reduced_motion = ?, updated_at = datetime('now')
+       SET theme = ?, sound_enabled = ?, animations_enabled = ?, reduced_motion = ?, updated_at = CURRENT_TIMESTAMP
        WHERE player_id = ?`
     ).run(
       theme,
@@ -1207,7 +1246,7 @@ export function createApiRouter(db: DatabaseSync): Router {
         reducedMotion,
       },
     });
-  });
+  }));
 
   return router;
 }
