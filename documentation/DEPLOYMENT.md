@@ -17,9 +17,10 @@ Express API app from `server/app.ts` and mounts the existing routes from `server
 `server.ts` remains the standalone local server entry point; Vercel does not start a listening
 server or use `express.static()`.
 
-The root `vercel.json` pins the Vite framework and includes `backend/schema.sql` in the API
-function bundle. No API rewrite or CORS configuration is needed: the browser continues to call
-same-origin `/api/...` URLs, and Vercel matches those requests to the catch-all function.
+The root `vercel.json` pins the Vite framework, installs dependencies from `package-lock.json`
+with development dependencies included for TypeScript/Vite, and includes `backend/schema.sql` in
+the API function bundle. No API rewrite or CORS configuration is needed: the browser continues to
+call same-origin `/api/...` URLs, and Vercel matches those requests to the catch-all function.
 
 Configure these environment variables in the Vercel project settings for Production and any
 Preview environments that should use the API:
