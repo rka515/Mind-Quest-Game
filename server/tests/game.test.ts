@@ -12,6 +12,7 @@ import {
 } from '../gameEngine.ts';
 import { createApiRouter } from '../routes.ts';
 import { validateAuthConfig } from '../auth.ts';
+import { restoreApiPath } from '../../api/[...path].ts';
 
 async function startTestApp() {
   const sqliteDb = getDb(':memory:');
@@ -81,6 +82,16 @@ test('production authentication requires a stable environment secret', () => {
     if (previousSessionSecret === undefined) delete process.env.SESSION_SECRET;
     else process.env.SESSION_SECRET = previousSessionSecret;
   }
+});
+
+test('Vercel API rewrite restores nested Express paths and preserves query parameters', () => {
+  const req = {
+    url: '/api/health?__vercel_api_path=auth%2Fme&view=compact&view=full',
+  };
+
+  restoreApiPath(req);
+
+  assert.equal(req.url, '/api/auth/me?view=compact&view=full');
 });
 
 test('scoring rewards higher difficulty, fewer attempts, and penalizes hints', () => {
@@ -179,6 +190,13 @@ test('full API flow: guest identity, secret protection, guesses, hints, win, sta
     const health = await client.request('/health');
     assert.equal(health.status, 200);
     assert.equal(health.data.status, 'ok');
+
+    const difficulties = await client.request('/game/difficulties');
+    assert.equal(difficulties.status, 200);
+    assert.deepEqual(
+      difficulties.data.difficulties.map((difficulty: { id: string }) => difficulty.id),
+      ['easy', 'medium', 'hard', 'extreme']
+    );
 
     const me = await client.request('/auth/me');
     assert.equal(me.status, 200);

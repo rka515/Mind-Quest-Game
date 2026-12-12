@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "npm ci --include=dev",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/health?__vercel_api_path=:path*"
+    }
+  ],
   "functions": {
     "api/**/*.ts": {
       "includeFiles": "backend/schema.sql"

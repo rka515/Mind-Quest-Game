@@ -19,8 +19,9 @@ server or use `express.static()`.
 
 The root `vercel.json` pins the Vite framework, installs dependencies from `package-lock.json`
 with development dependencies included for TypeScript/Vite, and includes `backend/schema.sql` in
-the API function bundle. No API rewrite or CORS configuration is needed: the browser continues to
-call same-origin `/api/...` URLs, and Vercel matches those requests to the catch-all function.
+the API function bundle. Its `/api/:path*` rewrite routes nested API URLs through the existing
+catch-all function; the function restores the original API path before dispatching to Express.
+The browser continues to call same-origin `/api/...` URLs, so no CORS configuration is needed.
 
 Configure these environment variables in the Vercel project settings for Production and any
 Preview environments that should use the API:
